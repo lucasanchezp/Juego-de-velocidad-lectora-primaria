@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Velocidad Lectora</title>
+    <!-- 1. Cargar Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Cargar la fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 3. Definir la fuente para todo el cuerpo */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilo para los botones principales */
+        .btn {
+            @apply w-full px-4 py-5 rounded-xl shadow-lg text-lg font-bold text-white transition-all duration-300 transform hover:scale-105;
+        }
+        .btn-blue {
+            @apply bg-blue-600 hover:bg-blue-700;
+        }
+        .btn-green {
+            @apply bg-green-600 hover:bg-green-700;
+        }
+        .btn-red {
+            @apply bg-red-500 hover:bg-red-600;
+        }
+        .btn-gray {
+            @apply bg-gray-500 hover:bg-gray-600 text-white;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Contenedor principal del juego -->
+    <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-xl w-full max-w-3xl mx-auto">
+
+        <!-- Pantalla 1: Bienvenida y Selección de Nivel -->
+        <div id="screen-welcome" class="text-center">
+            <h1 class="text-3xl sm:text-4xl font-bold text-blue-800 mb-2">Juego de Velocidad Lectora</h1>
+            <p class="text-lg text-gray-600 mb-8">¡Hola desde Tomares! 👋<br>Elige tu nivel para empezar a practicar.</p>
+            
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <button data-grade="0" class="btn bg-gradient-to-r from-gray-400 to-gray-600">Nivel Inicial</button>
+                <button data-grade="1" class="btn bg-gradient-to-r from-cyan-500 to-blue-500">1er Nivel</button>
+                <button data-grade="2" class="btn bg-gradient-to-r from-green-400 to-blue-500">2º Nivel</button>
+                <button data-grade="3" class="btn bg-gradient-to-r from-yellow-400 to-orange-500">3er Nivel</button>
+                <button data-grade="4" class="btn bg-gradient-to-r from-purple-500 to-pink-500">4º Nivel</button>
+                <button data-grade="5" class="btn bg-gradient-to-r from-red-500 to-orange-500">5º Nivel</button>
+                <button data-grade="6" class="btn bg-gradient-to-r from-indigo-500 to-blue-600">6º Nivel</button>
+            </div>
+        </div>
+
+        <!-- Pantalla 2: Lectura y Cronómetro -->
+        <div id="screen-reading" class="hidden">
+            <h2 id="text-grade-title" class="text-3xl font-bold text-gray-800 text-center mb-5"></h2>
+            
+            <!-- Contenedor del texto (RSVP) -->
+            <div id="text-to-read-container" class="bg-gray-100 p-6 rounded-lg border border-gray-200 flex items-center justify-center h-48 sm:h-64">
+                <p id="text-content" class="text-5xl sm:text-7xl font-bold text-blue-800 text-center"></p>
+            </div>
+            
+            <!-- Botones de control -->
+            <div id="reading-buttons" class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button id="start-btn" class="btn btn-green text-2xl py-6">Comenzar a Leer</button>
+                <button id="back-btn" class="btn btn-gray">Elegir otro nivel</button>
+            </div>
+        </div>
+
+        <!-- Pantalla 3: Resultados -->
+        <div id="screen-results" class="hidden text-center">
+            <h2 class="text-4xl font-bold text-green-700 mb-4">¡Prueba Completada!</h2>
+            
+            <div class="bg-green-50 p-8 rounded-xl border border-green-200">
+                <p id="result-feedback" class="text-xl text-gray-700 leading-relaxed"></p>
+            </div>
+
+            <button id="next-action-btn" class="btn btn-blue mt-8 w-auto px-10 py-4">Siguiente Nivel</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE TEXTOS Y NIVELES ---
+
+        // AHORA CADA NIVEL TIENE UN "ppmTarget" (velocidad objetivo)
+        const GRADE_DATA = {
+            0: { // NUEVO NIVEL INICIAL
+                ppmTarget: 30, // Más lento que el Nivel 1 (que es 50 ppm)
+                texts: [
+                    { title: "Sílabas Lentas", content: "GENERATE_SYLLABLES" }
+                ]
+            },
+            1: {
+                ppmTarget: 50, // Media de 35-60, redondeado
+                texts: [
+                    { title: "Nivel 1: Sílabas", content: "GENERATE_SYLLABLES" }, 
+                    { title: "Nivel 2: Palabras", content: "mamá papá sol luna sapo mesa loma pato tela suma pelo ola" }, 
+                    { title: "Nivel 3: Frases", content: "Mi mamá me mima. El sol sale. Papá patea la pelota. La mesa es bonita. El sapo pasea." }
+                ]
+            },
+            2: {
+                ppmTarget: 75, // Media de 60-90
+                texts: [
+                    { title: "Nivel 1: Frases Cortas", content: "El perro corre. El gato duerme. Me gusta jugar. Veo un pájaro azul. La flor es roja." },
+                    { title: "Nivel 2: Texto Sencillo", content: "En el gran parque de la ciudad, los niños juegan alegres. Tienen una pelota roja y grande. Un pájaro canta en la rama de un árbol. Es un día muy feliz y soleado para todos. Comen un bocadillo." }
+                ]
+            },
+            3: {
+                ppmTarget: 100, // Media de 90-110
+                texts: [
+                    { title: "Nivel 1: Narración Breve", content: "Había una vez un barco. El barco navegaba por el mar. Llevaba un tesoro. Un pirata bueno era el capitán. El pirata cantaba una canción." },
+                    { title: "Nivel 2: Texto Narrativo", content: "Laura fue a la biblioteca del barrio. Quería encontrar un libro de aventuras. En la estantería de fantasía, encontró uno sobre un pirata valiente. Se sentó en una silla cómoda de color azul y empezó a leer. Le encantaba imaginar todos esos mundos nuevos y mágicos." }
+                ]
+            },
+            4: {
+                ppmTarget: 120, // Media de 110-130
+                texts: [
+                     { title: "Nivel 1: Texto Descriptivo", content: "Los leones son animales salvajes. Viven en África. Comen carne. El león es el rey de la selva. Las leonas cazan. Los cachorros juegan juntos." },
+                     { title: "Nivel 2: Texto Informativo", content: "El sistema solar está formado por ocho planetas. Todos giran alrededor de una gran estrella, el Sol. La Tierra es nuestro hogar. Marte, conocido como el planeta rojo, tiene la montaña más alta. Júpiter es el planeta más grande de todos. Los astronautas viajan al espacio para estudiar las estrellas." }
+                ]
+            },
+            5: {
+                ppmTarget: 140, // Media de 130-150
+                texts: [
+                    { title: "Nivel 1: Texto Expositivo", content: "Un volcán es una montaña que echa fuego. La lava es roca muy caliente. Sale del interior de la Tierra. Cuando un volcán entra en erupción, es peligroso. El humo y la ceniza cubren el cielo." },
+                    { title: "Nivel 2: Texto Científico", content: "La selva amazónica es el bosque tropical más extenso del mundo. Se encuentra en América del Sur. Alberga millones de especies de plantas, insectos y animales, muchos aún sin descubrir. Los científicos están muy preocupados por la deforestación. Proteger esta selva es vital para mantener el equilibrio del clima en todo el planeta." }
+                ]
+            },
+            6: {
+                ppmTarget: 160, // Media de 150-170
+                texts: [
+                    { title: "Nivel 1: Texto Histórico-Social", content: "La democracia nació en Grecia, en la ciudad de Atenas. Los ciudadanos votaban para tomar decisiones. No todos podían votar, pero fue un gran invento. Hoy, la democracia es muy importante en muchos países. Permite a la gente elegir a sus gobernantes." },
+                    { title: "Nivel 2: Texto Histórico-Complejo", content: "La Revolución Industrial, que comenzó en Gran Bretaña a finales del siglo XVIII, transformó radicalmente las sociedades, que pasaron de ser agrícolas a industriales. La invención de la máquina de vapor fue un hito crucial, ya que impulsó el desarrollo de fábricas, el ferrocarril y el transporte. Este período trajo un enorme progreso tecnológico y económico, pero también planteó nuevos desafíos sociales." }
+                ]
+            }
+        };
+
+        // --- VARIABLES GLOBALES DEL JUEGO ---
+        let currentGrade = 0;
+        let currentSubLevel = 0;
+        let currentPpmTarget = 0;
+        let rsvpInterval = null; // Para el temporizador de palabras
+
+        // --- REFERENCIAS A ELEMENTOS DEL DOM ---
+        const screenWelcome = document.getElementById('screen-welcome');
+        const screenReading = document.getElementById('screen-reading');
+        const screenResults = document.getElementById('screen-results');
+
+        const textGradeTitle = document.getElementById('text-grade-title');
+        const textContent = document.getElementById('text-content');
+        const readingButtons = document.getElementById('reading-buttons');
+
+        const startBtn = document.getElementById('start-btn');
+        const backBtn = document.getElementById('back-btn');
+        const nextActionBtn = document.getElementById('next-action-btn');
+
+        const resultFeedback = document.getElementById('result-feedback');
+
+        // --- FUNCIONES DEL JUEGO ---
+
+        /**
+         * Oculta todas las pantallas y muestra la pantalla deseada por su ID
+         * @param {string} screenId - El ID de la pantalla a mostrar
+         */
+        function showScreen(screenId) {
+            // Limpiar cualquier temporizador activo al cambiar de pantalla
+            clearTimeout(rsvpInterval);
+
+            screenWelcome.classList.add('hidden');
+            screenReading.classList.add('hidden');
+            screenResults.classList.add('hidden');
+
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        /**
+         * Configura e inicia la pantalla de lectura para un curso y sub-nivel específicos
+         * @param {string} grade - El número del curso (ej. "1", "2")
+         * @param {number} subLevel - El índice del texto dentro del curso (ej. 0, 1)
+         */
+        function selectGrade(grade, subLevel = 0) {
+            const gradeData = GRADE_DATA[grade];
+            if (!gradeData) return;
+
+            const textData = gradeData.texts[subLevel];
+            if (!textData) {
+                showScreen('screen-welcome');
+                return;
+            }
+
+            // Guardar estado actual
+            currentGrade = grade;
+            currentSubLevel = subLevel;
+            currentPpmTarget = gradeData.ppmTarget;
+
+            // Actualizar la interfaz
+            let levelName = (grade === "0") ? "Nivel Inicial" : `${grade}º Nivel`;
+            textGradeTitle.innerText = `${levelName} - ${textData.title}`;
+            textContent.innerText = "¡Listo!"; // Mensaje inicial
+            
+            // Resetear botones
+            readingButtons.classList.remove('hidden');
+            startBtn.classList.remove('hidden');
+            backBtn.classList.remove('hidden');
+            
+            // Ir a la pantalla de lectura
+            showScreen('screen-reading');
+        }
+
+        /**
+         * Inicia el modo de lectura RSVP (palabra por palabra)
+         */
+        function startRsvp() {
+            // Ocultar botones de inicio
+            readingButtons.classList.add('hidden');
+
+            // Cargar datos del nivel
+            const textData = GRADE_DATA[currentGrade].texts[currentSubLevel];
+            
+            let content = textData.content;
+            
+            // Comprobar si debemos generar sílabas aleatorias
+            if (content === "GENERATE_SYLLABLES") {
+                content = generateRandomSyllables(25); // Genera 25 sílabas aleatorias
+            }
+            
+            const words = content.trim().split(/\s+/);
+            
+            // Calcular el retraso en milisegundos por palabra
+            // (60 segundos / PPM) * 1000 milisegundos
+            const delayInMs = (60 / currentPpmTarget) * 1000;
+            
+            let index = 0;
+
+            function showNextWord() {
+                if (index < words.length) {
+                   // Mostrar la palabra actual
+                   const currentWord = words[index];
+                   textContent.innerText = currentWord;
+                   
+                   // Comprobar si termina en punto (o ! ?)
+                   let currentDelay = delayInMs; 
+                   // Si la palabra termina en . ! o ?, duplicamos la pausa
+                   if (currentWord.endsWith('.') || currentWord.endsWith('?') || currentWord.endsWith('!')) {
+                       currentDelay = delayInMs * 2; // Pausa doble
+                   }
+
+                   index++;
+                   
+                   // Programar la siguiente palabra con el delay correcto
+                   rsvpInterval = setTimeout(showNextWord, currentDelay);
+                } else {
+                    // Se acabó el texto
+                    textContent.innerText = "¡Terminado!";
+                    // Ir a la pantalla de resultados después de una breve pausa
+                    setTimeout(displayResults, 1000);
+                }
+            }
+
+            // Empezar el bucle
+            showNextWord();
+        }
+
+
+        /**
+         * Muestra la pantalla de resultados (sin cálculo de PPM)
+         */
+        function displayResults() {
+            // Feedback simple de finalización
+            const feedback = `¡Genial! Has completado el ${textGradeTitle.innerText} a ${currentPpmTarget} palabras por minuto.`;
+            resultFeedback.innerText = feedback;
+
+            // Comprobar si hay un siguiente nivel
+            const nextSubLevel = currentSubLevel + 1;
+            if (GRADE_DATA[currentGrade] && GRADE_DATA[currentGrade].texts[nextSubLevel]) {
+                nextActionBtn.innerText = "Siguiente Nivel";
+            } else {
+                nextActionBtn.innerText = "Volver al Inicio";
+            }
+
+            showScreen('screen-results');
+        }
+
+        /**
+         * NUEVA FUNCIÓN: Genera sílabas aleatorias (C+V)
+         * @param {number} count - Número de sílabas a generar
+         * @returns {string} - Un string de sílabas separadas por espacio
+         */
+        function generateRandomSyllables(count) {
+            const consonants = ['p', 'm', 'l', 's', 't', 'd', 'n'];
+            const vowels = ['a', 'e', 'i', 'o', 'u'];
+            let syllables = [];
+            for (let i = 0; i < count; i++) {
+                const randomConsonant = consonants[Math.floor(Math.random() * consonants.length)];
+                const randomVowel = vowels[Math.floor(Math.random() * vowels.length)];
+                syllables.push(randomConsonant + randomVowel);
+            }
+            return syllables.join(' ');
+        }
+
+        // --- ASIGNACIÓN DE EVENTOS ---
+
+        // Eventos para los botones de selección de curso
+        document.querySelectorAll('[data-grade]').forEach(button => {
+            button.addEventListener('click', () => {
+                selectGrade(button.dataset.grade, 0); // Siempre empieza en el sub-nivel 0
+            });
+        });
+
+        // Eventos para los botones de control
+        startBtn.addEventListener('click', startRsvp);
+        
+        // Evento para volver al inicio desde la pantalla de lectura
+        backBtn.addEventListener('click', () => showScreen('screen-welcome'));
+        
+        // Evento para el botón de acción en la pantalla de resultados
+        nextActionBtn.addEventListener('click', () => {
+            const nextSubLevel = currentSubLevel + 1;
+            // Comprobar si hay un siguiente nivel en el curso actual
+            if (GRADE_DATA[currentGrade] && GRADE_DATA[currentGrade].texts[nextSubLevel]) {
+                selectGrade(currentGrade, nextSubLevel); // Cargar el siguiente nivel
+            } else {
+                showScreen('screen-welcome'); // Volver al inicio si se acabaron los niveles
+            }
+        });
+
+    </script>
+</body>
+</html>
